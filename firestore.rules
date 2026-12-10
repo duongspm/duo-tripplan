@@ -1,0 +1,115 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function isPrimaryOwner(data) {
+      return isSignedIn() && data.ownerId == uid();
+    }
+
+    function memberRole(data) {
+      return !isSignedIn()
+        ? "none"
+        : (data.ownerId == uid()
+            ? "owner"
+            : (data.membersMap != null && data.membersMap[uid()] != null
+                ? data.membersMap[uid()]
+                : (data.memberIds != null && uid() in data.memberIds ? "viewer" : "none")));
+    }
+
+    function isOwner(data) {
+      return memberRole(data) == "owner";
+    }
+
+    function isEditorOrOwner(data) {
+      let r = memberRole(data);
+      return r == "owner" || r == "editor";
+    }
+
+    function isMember(data) {
+      return memberRole(data) in ["owner", "editor", "viewer"];
+    }
+
+    // Các trường quản trị thành viên, quyền, trạng thái chia sẻ & lời mời
+    function membershipAndShareFields() {
+      return [
+        "ownerId",
+        "memberIds",
+        "membersMap",
+        "membersMeta",
+        "pendingMembers",
+        "visibility",
+        "invite",
+        "isArchived"
+      ];
+    }
+
+    function onlyContentChanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(membershipAndShareFields());
+    }
+
+    // Người dùng tham gia chuyến đi qua invite đang bật:
+    // - Nếu invite.mode == "approval": chỉ thêm bản thân vào pendingMembers
+    // - Nếu invite.mode != "approval": tự động gia nhập với invite.defaultRole ("viewer" hoặc "editor")
+    function isValidInviteJoin() {
+      let inv = resource.data.invite;
+      let allowedRole = (inv != null && inv.defaultRole == "editor") ? "editor" : "viewer";
+      let diffKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let onlyJoinKeys = diffKeys.hasOnly(["memberIds", "membersMap", "membersMeta", "pendingMembers", "updatedAt", "syncedAt"]);
+
+      return isSignedIn()
+        && inv != null
+        && inv.enabled == true
+        && onlyJoinKeys
+        && (
+          (
+            inv.mode == "approval"
+            && request.resource.data.memberIds == resource.data.memberIds
+            && request.resource.data.membersMap == resource.data.membersMap
+            && !(uid() in resource.data.memberIds)
+          )
+          || (
+            inv.mode != "approval"
+            && uid() in request.resource.data.memberIds
+            && request.resource.data.membersMap[uid()] == allowedRole
+            && request.resource.data.pendingMembers == resource.data.pendingMembers
+          )
+        );
+    }
+
+    match /trips/{tripId} {
+      // Cho phép đọc nếu:
+      // - Chuyến đi là public
+      // - Hoặc user đã đăng nhập và là member / owner / có invite hợp lệ đang bật
+      allow read: if resource.data.visibility == "public"
+        || isMember(resource.data)
+        || (isSignedIn() && resource.data.invite != null && resource.data.invite.enabled == true);
+
+      // Tạo chuyến đi mới: yêu cầu đăng nhập và tự gán mình làm ownerId + memberIds
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == uid()
+        && request.resource.data.memberIds is list
+        && uid() in request.resource.data.memberIds;
+
+      // Cập nhật chuyến đi:
+      // 1. Owner: được sửa toàn bộ (kể cả phân quyền, invite, pendingMembers, lưu trữ)
+      // 2. Editor: chỉ được sửa nội dung chuyến đi (lịch trình, chi phí, ghi chú, checklist, coverImage...)
+      // 3. Người dùng hợp lệ tham gia qua invite đang bật
+      allow update: if isSignedIn() && (
+        isOwner(resource.data)
+        || (isEditorOrOwner(resource.data) && onlyContentChanged())
+        || isValidInviteJoin()
+      );
+
+      // Chỉ owner mới được xóa chuyến đi (và không bỏ trống ownerId)
+      allow delete: if isOwner(resource.data) && isPrimaryOwner(resource.data);
+    }
+  }
+}

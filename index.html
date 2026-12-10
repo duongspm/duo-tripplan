@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Wayfare Sync — Multi-Trip &amp; Collaborative Planner</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Điều hướng chính">
+      <div class="brand">
+        <div class="brand__title">Wayfare Sync</div>
+        <span class="brand__tag">Multi-Trip PWA</span>
+      </div>
+      <nav class="nav-list" data-nav-group="sidebar">
+        <button type="button" class="nav-btn is-active" data-tab="overview">Tổng quan</button>
+        <button type="button" class="nav-btn" data-tab="timeline">Lịch trình</button>
+        <button type="button" class="nav-btn" data-tab="map">Bản đồ</button>
+        <button type="button" class="nav-btn" data-tab="budget">Chi phí</button>
+        <button type="button" class="nav-btn" data-tab="notes">Ghi chú &amp; Checklist</button>
+      </nav>
+    </aside>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button type="button" class="trip-pill" id="openCalendarBtn" aria-label="Mở Lịch chuyến đi">
+          <span class="trip-pill__main" id="headerTripTitle">Đang tải...</span>
+          <span class="trip-pill__sub" id="headerTripMeta"></span>
+        </button>
+
+        <div class="topbar__right">
+          <span class="status-badge" id="netBadge">Offline</span>
+          <span class="status-badge" id="authBadge">Khách</span>
+          <select id="roleSimSelect" class="compact-select" aria-label="Vai trò hiện tại">
+            <option value="owner">owner</option>
+            <option value="editor">editor</option>
+            <option value="viewer">viewer</option>
+          </select>
+        </div>
+      </header>
+
+      <main class="content" id="viewRoot"></main>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Điều hướng nhanh điện thoại" data-nav-group="bottom">
+    <button type="button" class="bottom-nav__btn is-active" data-tab="overview">Tổng quan</button>
+    <button type="button" class="bottom-nav__btn" data-tab="timeline">Lịch trình</button>
+    <button type="button" class="bottom-nav__btn" data-tab="map">Bản đồ</button>
+    <button type="button" class="bottom-nav__btn" data-tab="budget">Chi phí</button>
+    <button type="button" class="bottom-nav__btn" data-tab="notes">Ghi chú</button>
+  </nav>
+
+  <div id="calendarModalRoot"></div>
+  <div id="sheetModalRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
